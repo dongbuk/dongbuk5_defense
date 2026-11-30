@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>치이카와 디펜스</title>
+<style>
+  /* 방향: 풀밭 위 토벌 의뢰 게시판. 종이(paper)와 나무(wood) 위에 잉크(ink), 강조는 깡통 반장님의 도장 빨강 하나 */
+  :root{
+    --paper:#fbf7ec; --paper-2:#f2ead8; --paper-3:#e6dcc4;
+    --ink:#2b2a22; --ink-2:#5c5848; --ink-3:#6b6655;
+    --wood:#4a3a2a; --wood-2:#3a2e21;
+    --line:rgba(43,42,34,.16); --line-strong:rgba(43,42,34,.55);
+    --stamp:#c23b2a; --stamp-ink:#9e2c1e; --gold:#e9a31b;
+    --shadow:0 6px 16px rgba(30,24,14,.18), 0 1px 2px rgba(30,24,14,.12);
+    --r-control:12px; --r-card:16px; --r-panel:20px;
+    --ease:cubic-bezier(.22,1,.36,1);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--wood-2);color:var(--ink);font-family:"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  ::selection{background:#f4d9a8;color:var(--ink)}
+  *{scrollbar-width:thin;scrollbar-color:var(--paper-3) transparent}
+  canvas{image-rendering:pixelated}
+  .ico{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .ico.fill{fill:currentColor;stroke:none}
+
+  button{font:inherit;font-weight:600;font-size:16px;min-height:48px;padding:8px 16px;border-radius:var(--r-control);border:1.5px solid var(--line-strong);background:var(--paper);color:var(--ink);cursor:pointer;touch-action:manipulation;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    transition:transform .14s var(--ease),background-color .14s,box-shadow .14s,border-color .14s}
+  button:not(:disabled):hover{background:#fffdf6;box-shadow:var(--shadow)}
+  button:not(:disabled):active{transform:scale(.97);box-shadow:none}
+  button:disabled{opacity:.45;cursor:default}
+  button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+  button.primary{background:var(--stamp);border-color:var(--stamp-ink);color:#fff}
+  button.primary:not(:disabled):hover{background:#cf4532}
+  button.quiet{background:transparent;border-color:transparent;color:var(--ink-2)}
+  button.quiet:not(:disabled):hover{background:var(--paper-2);box-shadow:none}
+
+  .screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;overflow:auto}
+  .screen.on{display:flex;animation:fadeIn .24s var(--ease)}
+  #scene{position:fixed;inset:0;width:100%;height:100%;display:block}
+  #scene.dim{filter:saturate(.85) brightness(.62)}
+  .panel{background:var(--paper);border:1.5px solid var(--line-strong);border-radius:var(--r-panel);padding:24px;max-width:760px;width:100%;box-shadow:var(--shadow)}
+  h1{font-size:clamp(40px,8vw,72px);line-height:1;margin:0;font-weight:800;letter-spacing:-.01em;color:var(--paper);cursor:pointer;text-shadow:0 3px 0 var(--wood-2),0 8px 24px rgba(0,0,0,.35)}
+  h2{margin:0;font-size:24px;font-weight:700}
+  .muted{color:var(--ink-2)}
+  .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
+
+  /* 제목 */
+  .titleBox{position:relative;display:flex;flex-direction:column;align-items:center;gap:16px;padding:28px 36px;border-radius:24px;background:rgba(43,34,24,.62);backdrop-filter:blur(2px)}
+  .titleBox .tag{color:#efe6cf;font-size:17px;margin:0}
+  .titleBox .fine{color:#c9bfa6;font-size:13px;margin:0}
+  #startBtn{min-height:56px;padding:12px 28px;font-size:19px}
+
+  /* 게시판: 나무판 위에 핀으로 꽂은 의뢰서들 */
+  .board{position:relative;background:var(--wood);border-radius:var(--r-panel);padding:24px;max-width:980px;width:100%;box-shadow:0 10px 30px rgba(0,0,0,.35);border:1.5px solid #2a2017}
+  .board-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;color:var(--paper)}
+  .board-head h2{color:var(--paper)}
+  .board-head .muted{color:#cbbfa4;font-size:15px}
+  .stage-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:16px}
+  .quest{position:relative;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;padding:0;overflow:visible;min-height:0;border-radius:var(--r-card);background:var(--paper);border:1.5px solid var(--line-strong);text-align:left}
+  .quest canvas{display:block;width:100%;aspect-ratio:16/10;border-radius:14px 14px 0 0;border-bottom:1.5px solid var(--line)}
+  .quest .q-body{padding:12px 12px 16px;display:flex;flex-direction:column;gap:4px}
+  .quest .q-num{font-size:13px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+  .quest .q-name{font-size:18px;font-weight:700}
+  .quest .q-stars{display:flex;gap:2px;color:var(--gold);margin-top:2px}
+  .quest .q-stars .ico{width:18px;height:18px}
+  .quest .q-stars .ico.empty{color:var(--paper-3)}
+  .quest::before{content:"";position:absolute;top:-6px;left:50%;width:14px;height:14px;margin-left:-8px;border-radius:50%;background:#d9a441;border:1.5px solid #7a5a1c;box-shadow:0 2px 3px rgba(0,0,0,.3);z-index:1}
+  .quest:disabled{opacity:1}
+  .quest:disabled canvas{filter:grayscale(1) brightness(.75)}
+  .quest .lock{position:absolute;inset:0 0 auto 0;aspect-ratio:16/10;display:flex;align-items:center;justify-content:center;color:var(--paper)}
+  .quest .lock .ico{width:36px;height:36px}
+  .quest .q-hint{font-size:13px;color:var(--ink-3)}
+  .stamp{position:absolute;right:-8px;top:-10px;width:64px;height:64px;border-radius:50%;border:3px solid var(--stamp);color:var(--stamp);display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;font-size:13px;line-height:1.1;transform:rotate(-12deg);background:rgba(251,247,236,.85)}
+  .stamp::after{content:"";position:absolute;inset:3px;border-radius:50%;border:1.5px solid var(--stamp)}
+
+  /* 의뢰서 */
+  #brief .panel{display:flex;flex-direction:column;gap:16px}
+  .brief-head{display:flex;align-items:baseline;gap:12px}
+  .brief-head .q-num{color:var(--ink-3);font-size:15px;font-variant-numeric:tabular-nums}
+  .letter{font-size:18px;line-height:1.6;background:var(--paper-2);border:1.5px solid var(--line);padding:16px;border-radius:var(--r-control);margin:0}
+  .letter .sign{display:block;text-align:right;color:var(--ink-2);font-size:15px;margin-top:4px}
+  .section-label{font-size:15px;font-weight:600;color:var(--ink-2);margin:0 0 8px}
+  .monsters{display:flex;gap:8px;flex-wrap:wrap}
+  .mchip{display:flex;align-items:center;gap:8px;background:var(--paper-2);border:1.5px solid var(--line);border-radius:var(--r-control);padding:4px 12px 4px 4px;font-size:15px}
+  .mchip canvas{width:36px;height:36px}
+  .mchip.boss{border-color:var(--stamp);color:var(--stamp-ink)}
+  .team{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+  .team button{min-height:112px;flex-direction:column;gap:2px;font-size:15px;padding:8px}
+  .team button canvas{width:56px;height:56px}
+  .team button small{font-size:13px;color:var(--ink-3);font-weight:500}
+  .team button.on{background:#fff3d4;border-color:var(--gold);box-shadow:inset 0 0 0 1.5px var(--gold)}
+  .brief-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+
+  /* 플레이 화면: 위(상태) · 가운데(들판, 남는 공간을 모두 차지) · 아래(카드 받침대) */
+  #play.on{display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);gap:8px;height:100dvh;padding:8px max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:var(--wood-2);align-items:stretch;justify-items:stretch}
+  .hud{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center}
+  .hud-res,.hud-ctl{display:flex;gap:8px;align-items:center}
+  .stat{background:var(--paper);border:1.5px solid var(--line-strong);border-radius:var(--r-control);padding:4px 12px;font-weight:700;font-size:20px;min-height:48px;min-width:88px;display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+  .stat .ico{width:22px;height:22px}
+  .stat.coins .ico{color:var(--gold)} .stat.hearts .ico{color:var(--stamp)}
+  .stat small{font-size:14px;color:var(--ink-3);font-weight:500}
+  .wave-pill{display:flex;align-items:center;gap:12px;min-height:48px;padding:4px 16px;border-radius:var(--r-control);background:rgba(251,247,236,.07);border:1.5px solid rgba(251,247,236,.14);color:#e8dfc8;min-width:0}
+  .wave-label{display:flex;align-items:center;gap:8px;font-weight:700;font-size:17px;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .wave-label small{color:#bfb39a;font-weight:500}
+  .wave-label .ico{width:18px;height:18px;color:var(--gold)}
+  #waveBar{position:relative;flex:1;min-width:64px;height:10px;background:rgba(251,247,236,.16);border-radius:5px;margin-right:16px}
+  #waveFill{height:100%;width:0;border-radius:5px;background:var(--gold);transition:width .4s var(--ease)}
+  #waveBoss{position:absolute;right:-16px;top:50%;transform:translateY(-50%);color:var(--gold);display:flex}
+  #waveBoss .ico{width:20px;height:20px}
+  .wave-next{font-size:14px;color:#cbbfa4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:38%}
+  #call:disabled{background:transparent;border-color:rgba(251,247,236,.2);color:#cbbfa4;opacity:1}
+  #speed[aria-pressed="true"]{background:#fff3d4;border-color:var(--gold)}
+  #pause{width:48px;padding:0}
+  #field{position:relative;display:flex;align-items:center;justify-content:center;min-height:0;min-width:0}
+  #cv{display:block;border-radius:var(--r-card);touch-action:none;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+  #rotateHint{display:none;position:absolute;bottom:8px;left:50%;transform:translateX(-50%);margin:0;align-items:center;gap:8px;color:#e8dfc8;font-size:14px;background:rgba(43,34,24,.7);padding:8px 12px;border-radius:999px;white-space:nowrap}
+  #rotateHint .ico{width:16px;height:16px}
+  #rotateCard{display:none}
+  #coach{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;background:var(--paper);border:3px solid var(--px);border-radius:var(--r-card);box-shadow:0 4px 0 var(--px);white-space:nowrap}
+  #coach[hidden]{display:none}
+  #coach>.ico{width:22px;height:22px;color:var(--stamp)}
+  #coach strong{display:block;font-size:16px}
+  #coach span span{font-size:14px;color:var(--ink-2)}
+  #coach button{min-height:40px;font-size:14px;padding:4px 12px}
+  .card .sec,.skill .sec{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-size:26px;font-weight:800;color:#fff;text-shadow:0 2px 0 var(--px),2px 0 0 var(--px),-2px 0 0 var(--px),0 -2px 0 var(--px);pointer-events:none;font-variant-numeric:tabular-nums}
+  .card.cooling .sec,.skill:disabled .sec{display:flex}
+  @media (orientation:portrait) and (max-width:600px){#play.on #rotateCard{position:fixed;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:var(--wood-2);color:var(--paper);text-align:center;padding:24px} #rotateCard .ico{width:56px;height:56px;color:var(--gold)} #rotateCard strong{font-size:22px} #rotateCard span{color:#cbbfa4}}
+  @media (orientation:portrait){#field{align-items:flex-start} #rotateHint{position:static;transform:none;margin:12px auto 0}#field{flex-direction:column;justify-content:flex-start}}
+  .cards{display:flex;gap:8px;justify-content:center;overflow-x:auto;padding:8px;background:rgba(251,247,236,.06);border:1.5px solid rgba(251,247,236,.12);border-radius:var(--r-card)}
+  .card{position:relative;flex:none;width:104px;min-height:100px;padding:8px 8px;flex-direction:column;gap:0;font-size:15px;overflow:hidden}
+  .card canvas{width:52px;height:52px}
+  .card .cost{display:flex;align-items:center;gap:4px;color:var(--ink-2);font-size:14px;font-variant-numeric:tabular-nums}
+  .card .cost .ico{width:14px;height:14px;color:var(--gold)}
+  .card:disabled{opacity:1}
+  .card.cooling canvas,.card.poor canvas{filter:grayscale(.85);opacity:.55}
+  .card.poor .cost{color:var(--stamp-ink);font-weight:700}
+  .card.sel,#retreat.sel{background:#fff3d4;border-color:var(--gold);box-shadow:inset 0 0 0 1.5px var(--gold)}
+  .card .cd{position:absolute;inset:0;background:conic-gradient(rgba(43,42,34,.42) var(--p,0deg),transparent 0);pointer-events:none}
+  .card.hint{animation:pulse 1.2s var(--ease) infinite}
+  #retreat{margin-left:8px}
+  .skill{position:relative;flex:none;width:96px;min-height:100px;border-radius:50px;flex-direction:column;gap:2px;font-size:13px;background:#fff3d4;border-color:var(--gold);overflow:hidden;padding:8px}
+  .skill .sk-ico{display:flex;width:44px;height:44px;border-radius:50%;background:var(--stamp);color:#fff;align-items:center;justify-content:center}
+  .skill .sk-ico .ico{width:26px;height:26px}
+  .skill .cd{position:absolute;inset:0;background:conic-gradient(rgba(43,42,34,.5) var(--p,0deg),transparent 0);pointer-events:none}
+  .skill.sel{background:var(--stamp);color:#fff;box-shadow:0 0 0 3px var(--gold)}
+  .skill.sel .sk-ico{background:#fff;color:var(--stamp)}
+  .skill:first-of-type{margin-left:8px}
+  .skill.ready .sk-ico{animation:ready .9s var(--ease) 1}
+  @keyframes ready{40%{transform:scale(1.18)}}
+  #retreat .ico{width:26px;height:26px;color:var(--ink-2)}
+  /* 말풍선: 가리키는 대상 바로 위 (game.js가 위치를 정해요) */
+  #bubble{position:fixed;left:0;top:0;background:var(--paper);border:1.5px solid var(--line-strong);border-radius:var(--r-card);padding:12px 16px;font-size:18px;font-weight:600;line-height:1.4;width:max-content;max-width:min(88vw,440px);text-align:center;display:none;z-index:5;pointer-events:none;box-shadow:var(--shadow)}
+  #bubble::after{content:"";position:absolute;left:var(--ax,50%);bottom:-8px;width:14px;height:14px;margin-left:-8px;background:var(--paper);border-right:1.5px solid var(--line-strong);border-bottom:1.5px solid var(--line-strong);transform:rotate(45deg)}
+  #bubble.no-arrow::after{display:none}
+  #bubble.on{display:block;animation:fadeIn .2s var(--ease)}
+
+  /* 창 */
+  .modal{position:fixed;inset:0;background:rgba(30,24,14,.55);display:none;align-items:center;justify-content:center;z-index:10;padding:16px}
+  .modal.on{display:flex}
+  .modal .panel{max-width:520px;text-align:center;display:flex;flex-direction:column;gap:16px;align-items:center}
+  .modal.on .panel{animation:rise .26s var(--ease)}
+  .modal p{margin:0;font-size:17px;line-height:1.5}
+  .result-stamp{position:relative;width:132px;height:132px;border-radius:50%;border:4px solid var(--stamp);color:var(--stamp);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;transform:rotate(-8deg);font-weight:800}
+  .result-stamp::after{content:"";position:absolute;inset:5px;border-radius:50%;border:2px solid var(--stamp)}
+  .result-stamp.fail{border-color:var(--ink-3);color:var(--ink-3)} .result-stamp.fail::after{border-color:var(--ink-3)}
+  .result-stamp .word{font-size:22px}
+  .result-stamp .s{display:flex;gap:2px}
+  .result-stamp .s .ico{width:24px;height:24px;opacity:0;transform:scale(.4)}
+  .result-stamp .s .ico.pop{animation:starPop .3s var(--ease) forwards}
+  .result-stamp .s .ico.empty{color:var(--paper-3)}
+  .modal.on .result-stamp{animation:stampIn .32s var(--ease)}
+  .toggles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%}
+  .toggle{flex-direction:column;gap:4px;min-height:72px;font-size:15px}
+  .toggle .ico{width:24px;height:24px}
+  .toggle[aria-pressed="false"]{color:var(--ink-3);background:var(--paper-2)}
+  .toggle .state{font-size:13px;color:var(--ink-3);font-weight:500}
+
+  @keyframes fadeIn{from{opacity:0}}
+  @keyframes rise{from{opacity:0;transform:translateY(8px)}}
+  @keyframes stampIn{from{opacity:0;transform:rotate(-8deg) scale(1.4)}}
+  @keyframes starPop{to{opacity:1;transform:scale(1)}}
+  @keyframes pulse{50%{box-shadow:0 0 0 4px var(--gold)}}
+  .stat.bump{animation:bump .24s var(--ease)}
+  @keyframes bump{40%{transform:scale(1.08)}}
+  #pause{width:48px;padding:0}
+
+  /* 세로 화면(세로로 든 태블릿·휴대폰): 상태는 두 줄, 카드는 큰 격자 */
+  @media (orientation:portrait){
+    .hud{grid-template-columns:1fr auto}
+    .wave-pill{grid-column:1 / -1;grid-row:2}
+    .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+    .card{width:auto;min-height:112px}
+    #retreat{margin-left:0}
+    .skill{width:auto;min-height:112px} .skill:first-of-type{margin-left:0}
+    #rotateHint{display:flex}
+  }
+  /* 휴대폰 가로 화면: 카드를 왼쪽 세로 받침대로 옮겨 들판을 크게 */
+  @media (max-height:520px) and (orientation:landscape){
+    #play.on{grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:8px 8px;padding-top:8px}
+    .hud{grid-column:1 / -1}
+    .stat,#play .hud button{min-height:40px;font-size:15px;padding:4px 8px}
+    .stat{min-width:0} .wave-pill{min-height:40px;padding:4px 12px} .wave-next{display:none}
+    .cards{grid-column:1;grid-row:2;flex-direction:column;justify-content:flex-start;overflow-y:auto;overflow-x:hidden;padding:8px}
+    .card{flex-direction:row;gap:8px;width:136px;min-height:48px;font-size:14px}
+    .card canvas{width:34px;height:34px}
+    #retreat{margin:4px 0 0}
+    .skill{flex-direction:row;width:136px;min-height:48px;border-radius:24px;padding:4px 8px;gap:8px} .skill .sk-ico{width:32px;height:32px} .skill:first-of-type{margin-left:0}
+    #field{grid-column:2;grid-row:2}
+    .screen{padding:12px}
+    .board{padding:12px 16px} .board-head{margin-bottom:8px} .stage-grid{grid-template-columns:repeat(5,1fr);gap:8px}
+    .quest .q-body{padding:8px} .quest .q-name{font-size:15px} .stamp{width:48px;height:48px;font-size:11px}
+  }
+  @media (max-width:560px){ .board{padding:16px} .stage-grid{grid-template-columns:repeat(2,1fr);gap:12px} }
+  @media (prefers-reduced-motion:reduce){
+    .card.hint{animation:none;outline:3px solid var(--gold)}
+    .screen.on,.modal.on .panel,.stat.bump,#bubble.on,.modal.on .result-stamp{animation:none}
+    .result-stamp .s .ico{opacity:1;transform:none;animation:none!important}
+  }
+
+  /* ---------- 픽셀 UI: 그림과 같은 굵은 잉크 외곽선, 작은 계단 모서리, 눌리는 픽셀 받침 ---------- */
+  :root{--px:#3d2b25;--r-control:6px;--r-card:8px;--r-panel:10px;--bevel:0 4px 0 var(--px);--bevel-press:0 1px 0 var(--px)}
+  button{border:3px solid var(--px);font-weight:800;letter-spacing:-.01em;box-shadow:var(--bevel),inset 0 3px 0 rgba(255,255,255,.65),inset 0 -3px 0 rgba(61,43,37,.08);transition:transform .08s steps(2),box-shadow .08s steps(2),background-color .1s}
+  button:not(:disabled):hover{box-shadow:var(--bevel),inset 0 3px 0 rgba(255,255,255,.8),inset 0 -3px 0 rgba(61,43,37,.08);filter:brightness(1.04)}
+  button:not(:disabled):active{transform:translateY(3px);box-shadow:var(--bevel-press),inset 0 3px 0 rgba(255,255,255,.5)}
+  button:disabled{box-shadow:0 2px 0 var(--px)}
+  button.primary{border-color:var(--px);box-shadow:var(--bevel),inset 0 3px 0 rgba(255,255,255,.3),inset 0 -3px 0 rgba(0,0,0,.15)}
+  button.quiet{box-shadow:none;border-color:transparent}
+  button:focus-visible{outline:3px dashed var(--gold);outline-offset:3px}
+  .panel,.quest,.letter,.mchip,.stat{border:3px solid var(--px)}
+  .panel{box-shadow:0 6px 0 var(--px),0 14px 28px rgba(0,0,0,.25)}
+  .board{border:3px solid #1d150e;box-shadow:0 6px 0 #1d150e,0 16px 32px rgba(0,0,0,.35);background:repeating-linear-gradient(0deg,#4a3a2a 0 22px,#433426 22px 24px)}
+  .quest{box-shadow:0 4px 0 var(--px)} .quest canvas{border-radius:5px 5px 0 0;border-bottom:3px solid var(--px)}
+  .stat{box-shadow:0 4px 0 var(--px);min-height:44px}
+  .wave-pill{border:3px solid #1d150e;background:#2a2017;box-shadow:inset 0 3px 0 rgba(0,0,0,.35)}
+  #waveBar{height:12px;border-radius:2px;background:#1d150e;box-shadow:inset 0 2px 0 rgba(0,0,0,.4)}
+  #waveFill{border-radius:2px;background:repeating-linear-gradient(90deg,var(--gold) 0 10px,#f7c948 10px 12px)}
+  .cards{border:3px solid #1d150e;background:repeating-linear-gradient(0deg,#4a3a2a 0 22px,#433426 22px 24px);border-radius:var(--r-panel);box-shadow:inset 0 4px 0 rgba(0,0,0,.25)}
+  .card.sel,#retreat.sel{background:#ffe9a8;border-color:var(--px);box-shadow:0 1px 0 var(--px),inset 0 0 0 3px var(--gold);transform:translateY(3px)}
+  .skill{border-radius:18px;background:#ffe9a8}
+  .skill.sel{transform:translateY(3px);box-shadow:var(--bevel-press),inset 0 0 0 3px var(--gold)}
+  .skill .sk-ico{border:3px solid var(--px);border-radius:12px}
+  #cv{border:3px solid #1d150e;border-radius:var(--r-card);box-shadow:0 6px 0 #1d150e}
+  #bubble{border:3px solid var(--px);border-radius:var(--r-card);box-shadow:0 4px 0 var(--px)}
+  #bubble::after{border-right:3px solid var(--px);border-bottom:3px solid var(--px);bottom:-10px}
+  .titleBox{background:rgba(43,32,22,.82);border:3px solid #1d150e;box-shadow:0 6px 0 #1d150e;border-radius:var(--r-panel)}
+  h1{text-shadow:0 4px 0 var(--px),4px 0 0 var(--px),-4px 0 0 var(--px),0 -4px 0 var(--px)}
+  .stamp,.result-stamp{border-radius:50%}
+
+  /* ---------- unslop 다듬기: 빨강은 주 버튼과 떡 도장에만, UI는 조용하게, 들판이 주인공 ---------- */
+  :root{--bean:#6b3a2e}
+  button{font-weight:600;box-shadow:0 3px 0 var(--px);border-width:2px}
+  button:not(:disabled):hover{box-shadow:0 3px 0 var(--px);filter:none;background:#fffdf6}
+  button:not(:disabled):active{box-shadow:0 1px 0 var(--px);transform:translateY(2px)}
+  button.primary{box-shadow:0 3px 0 var(--px)}
+  button.primary:not(:disabled):hover{background:#cf4532}
+  .stat{font-weight:600;border-width:2px;box-shadow:0 3px 0 var(--px)}
+  .panel,.quest,.letter,.mchip{border-width:2px}
+  .panel{box-shadow:0 4px 0 var(--px),0 12px 24px rgba(0,0,0,.2)}
+  .quest{box-shadow:0 3px 0 var(--px)} .quest .q-name{font-weight:600}
+  h2{font-weight:600}
+  .board{background:#45362a;box-shadow:0 4px 0 #1d150e,0 12px 24px rgba(0,0,0,.3)}
+  /* 카드 받침대: 한 장의 조용한 판 */
+  .cards{background:#2f2419;border:2px solid #1d150e;box-shadow:none}
+  .card{border-width:2px;box-shadow:0 2px 0 var(--px);font-weight:500}
+  .card span:first-of-type{font-weight:600}
+  .card.sel,#retreat.sel{background:#fff3d4;box-shadow:0 0 0 3px var(--gold);transform:none}
+  #retreat{background:transparent;color:#e8dfc8;border-color:rgba(251,247,236,.35);box-shadow:none}
+  #retreat .ico{color:#e8dfc8} #retreat .cost{color:#cbbfa4}
+  /* 기술 버튼: 빨강 대신 팥색 */
+  .skill{background:var(--paper);border-width:2px;box-shadow:0 2px 0 var(--px)}
+  .skill .sk-ico{background:var(--bean);border-width:2px}
+  .skill.sel{background:#fff3d4;color:var(--ink);box-shadow:0 0 0 3px var(--gold);transform:none}
+  .skill.sel .sk-ico{background:var(--bean);color:#fff}
+  #call{background:var(--paper)}
+  #call:disabled{background:transparent;color:#cbbfa4;border-color:rgba(251,247,236,.25);box-shadow:none}
+  .wave-pill{font-weight:500} .wave-label{font-weight:600}
+  #coach{border-width:2px;box-shadow:0 3px 0 var(--px)} #coach>.ico{color:var(--bean)}
+  #bubble{border-width:2px;box-shadow:0 3px 0 var(--px);font-weight:500}
+  /* 제목: 어두운 상자 없이, 친구들 줄이 보이게 */
+  #title{justify-content:flex-start;padding-top:max(48px,12vh)}
+  .titleBox{background:none;border:0;box-shadow:none;backdrop-filter:none;padding:0;gap:16px}
+  h1{font-weight:700}
+  .titleBox .tag{color:#fff;font-weight:600;text-shadow:0 2px 0 var(--px),2px 0 0 var(--px),-2px 0 0 var(--px),0 -2px 0 var(--px)}
+  .titleBox .fine{color:#fff;text-shadow:0 1px 0 var(--px),1px 0 0 var(--px),-1px 0 0 var(--px),0 -1px 0 var(--px)}
+
+  /* 테마 탭 · 새로 표시 · 찹쌀가루 */
+  .board-head{gap:16px;flex-wrap:wrap}
+  .theme-tabs{display:flex;gap:8px;flex:1;flex-wrap:wrap}
+  .theme-tab{min-height:44px;flex-direction:column;gap:0;padding:4px 12px;background:#3a2d22;color:#e8dfc8;border-color:#1d150e;box-shadow:none}
+  .theme-tab small{display:flex;align-items:center;gap:4px;font-size:12px;color:#cbbfa4;font-variant-numeric:tabular-nums}
+  .theme-tab small .ico{width:12px;height:12px;color:var(--gold)}
+  .theme-tab.on{background:var(--paper);color:var(--ink);box-shadow:0 3px 0 var(--px)} .theme-tab.on small{color:var(--ink-2)}
+  .theme-rule{margin:-4px 0 12px;color:#e8dfc8;font-size:14px;min-height:20px}
+  .mchip em,.team button em{font-style:normal;font-size:11px;font-weight:600;color:#fff;background:var(--bean);border-radius:4px;padding:0 4px;margin-left:4px}
+  .mchip.new{border-color:var(--bean)}
+  .skill.flour .sk-ico{background:#c98a3e} .skill.flour.empty{opacity:.6} .skill.flour b{font-variant-numeric:tabular-nums}
+  .card{width:84px;padding:4px} .skill{width:80px;padding:4px} .cards{gap:4px} .card canvas{width:44px;height:44px} .skill .sk-ico{width:40px;height:40px}
+img.ico{object-fit:contain;image-rendering:pixelated}
+  #mathModal { align-items: flex-end; background: rgba(30,24,14,.22); }
+  #mathModal .panel { width: min(100%, 630px); max-width: none; max-height: 94dvh; overflow: auto; gap: 10px; }
+  #mathModal input { font: inherit; padding: 8px; width: min(100%, 215px); }
+  #mathModal [hidden] { display: none; }
+  #mathPrompt, #mathFeedback { white-space: pre-line; }
+</style>
+</head>
+<body>
+
+<!-- 아이콘: 한 가지 선 굵기(2)로 직접 그린 SVG -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5h3.75a1.75 1.75 0 0 1 0 3.5h-2.5a1.75 1.75 0 0 0 0 3.5H14.5"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol>
+  <symbol id="i-horn" viewBox="0 0 24 24"><path d="M4 10v4h3l7 4V6L7 10H4zM17 9.5a3.5 3.5 0 0 1 0 5M19.5 7a7 7 0 0 1 0 10"/></symbol>
+  <symbol id="i-fast" viewBox="0 0 24 24"><path d="M4 6l7 6-7 6V6zM13 6l7 6-7 6V6z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7V5z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-5h4v5"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16zM10 21h4"/></symbol>
+  <symbol id="i-shake" viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4 9v6M20 9v6"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9L12 3.5z"/></symbol>
+  <symbol id="i-crown" viewBox="0 0 24 24"><path d="M4 18h16M5 15l-1-8 5 4 3-6 3 6 5-4-1 8H5z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-swords" viewBox="0 0 24 24"><path d="M5 19l9-9M14 5h5v5M19 19l-9-9M10 5H5v5"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-retry" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2-5M5 4v4h4"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></symbol>
+  <symbol id="i-can" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="6" ry="2.5"/><path d="M6 6v12c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V6M6 12c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5"/></symbol>
+  <symbol id="i-bait" viewBox="0 0 24 24"><ellipse cx="12" cy="15" rx="8" ry="5"/><path d="M8.5 10.5c.8-2 2-3 3.5-3s2.7 1 3.5 3"/></symbol>
+  <symbol id="i-flour" viewBox="0 0 24 24"><path d="M7 8c-1 4-1 9 5 11 6-2 6-7 5-11M8 8h8l-1-3H9z"/></symbol>
+  <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14zM5 19l7-7"/></symbol>
+</svg>
+
+<canvas id="scene" aria-hidden="true"></canvas>
+
+<section id="title" class="screen on">
+  <div class="titleBox">
+    <h1 id="logo">치이카와 디펜스</h1>
+    <p class="tag">조금 무서워도, 친구들과 함께 토벌!</p>
+    <button id="startBtn" class="primary"><svg class="ico fill"><use href="#i-play"/></svg>시작하기</button>
+    <p class="fine">우리 반 수업용</p>
+  </div>
+</section>
+
+<section id="stages" class="screen">
+  <div class="board">
+    <div class="board-head">
+      <h2>토벌 의뢰 게시판</h2>
+      <div class="theme-tabs" id="themeTabs" role="tablist" aria-label="테마"></div>
+      <button id="backTitle" class="quiet" style="color:#e8dfc8"><svg class="ico"><use href="#i-back"/></svg>처음으로</button>
+    </div>
+    <p class="theme-rule" id="themeRule"></p>
+    <div class="stage-grid" id="stageGrid"></div>
+  </div>
+</section>
+
+<section id="brief" class="screen">
+  <div class="panel">
+    <div class="brief-head"><span class="q-num" id="briefNum"></span><h2 id="briefTitle"></h2></div>
+    <p class="letter" id="briefLetter"></p>
+    <div>
+      <p class="section-label">이번에 나오는 몬스터</p>
+      <div class="monsters" id="briefMonsters"></div>
+    </div>
+    <div id="teamBox">
+      <p class="section-label" id="teamLabel"></p>
+      <div class="team" id="teamPick"></div>
+    </div>
+    <div class="brief-foot">
+      <button id="diffBtn"></button>
+      <div class="row"><button id="briefBack" class="quiet"><svg class="ico"><use href="#i-back"/></svg>게시판</button><button id="goBtn" class="primary">출발<svg class="ico"><use href="#i-next"/></svg></button></div>
+    </div>
+  </div>
+</section>
+
+<section id="play" class="screen">
+  <header class="hud">
+    <div class="hud-res">
+      <span class="stat coins" aria-live="polite" title="보수"><img class="ico" src="sprites/money-pouch.png" alt="보수"><span id="coins"></span></span>
+      <span class="stat hearts" title="하트"><svg class="ico fill"><use href="#i-heart"/></svg><span id="hearts"></span></span>
+    </div>
+    <div class="wave-pill">
+      <span class="wave-label"><svg class="ico"><use href="#i-flag"/></svg><span id="waveTxt"></span></span>
+      <div id="waveBar" aria-hidden="true"><div id="waveFill"></div><span id="waveBoss"><svg class="ico"><use href="#i-crown"/></svg></span></div>
+      <span class="wave-next" id="previewTxt"></span>
+    </div>
+    <div class="hud-ctl">
+      <button id="call"><svg class="ico"><use href="#i-horn"/></svg><span id="callTxt"></span></button>
+      <button id="speed" aria-label="빠르기"><svg class="ico fill"><use href="#i-fast"/></svg><span id="speedTxt"></span></button>
+      <button id="pause" aria-label="일시정지"><svg class="ico"><use href="#i-pause"/></svg></button>
+    </div>
+  </header>
+  <div id="field">
+    <canvas id="cv" width="896" height="400" aria-label="들판 5줄 9칸. 카드를 고른 뒤 칸을 눌러 친구를 놓아요."></canvas>
+    <div id="rotateCard"><svg class="ico"><use href="#i-retry"/></svg><strong>휴대폰을 가로로 돌려 주세요</strong><span>돌리면 게임이 이어져요</span></div>
+    <div id="coach" role="status" hidden><svg class="ico"><use href="#i-pause"/></svg><span><strong>잠깐 멈췄어요</strong><span id="coachTxt">반짝이는 버튼을 누르면 다시 움직여요</span></span><button id="coachSkip">건너뛰기</button></div>
+    <p id="rotateHint"><svg class="ico"><use href="#i-retry"/></svg>가로로 돌리면 들판이 더 커져요</p>
+  </div>
+  <nav class="cards" id="cards" aria-label="친구 카드"></nav>
+</section>
+
+<div id="bubble" role="status"></div>
+
+<div class="modal" id="pauseModal"><div class="panel">
+  <h2>잠깐 쉬어요</h2>
+  <p class="muted">멈춘 동안에도 친구를 놓을 수 있어요</p>
+  <div class="toggles">
+    <button class="toggle" id="bgmBtn" aria-pressed="true"><svg class="ico"><use href="#i-music"/></svg>배경음<span class="state"></span></button>
+    <button class="toggle" id="sfxBtn" aria-pressed="true"><svg class="ico"><use href="#i-bell"/></svg>효과음<span class="state"></span></button>
+    <button class="toggle" id="shakeBtn" aria-pressed="true"><svg class="ico"><use href="#i-shake"/></svg>화면 흔들림<span class="state"></span></button>
+  </div>
+  <div class="row"><button id="quit" class="quiet">게시판으로</button><button id="resume" class="primary"><svg class="ico fill"><use href="#i-play"/></svg>계속하기</button></div>
+</div></div>
+
+<div class="modal" id="resultModal"><div class="panel">
+  <div class="result-stamp" id="resultStamp"><span class="word" id="resultTitle"></span><span class="s" id="resultStars"></span></div>
+  <p id="resultText"></p>
+  <div class="row"><button id="toBoard" class="quiet">게시판으로</button><button id="retry"><svg class="ico"><use href="#i-retry"/></svg>다시 하기</button><button id="next" class="primary">다음 지령<svg class="ico"><use href="#i-next"/></svg></button></div>
+</div></div>
+
+<div class="modal" id="easyModal"><div class="panel">
+  <h2>쉬움으로 해 볼래?</h2>
+  <p>하트가 5개가 되고, 시작 보수을 더 받아요.<br>별은 2개까지 받을 수 있어요.</p>
+  <div class="row"><button id="easyNo" class="quiet">보통으로 계속</button><button id="easyYes" class="primary">쉬움으로 할래</button></div>
+</div></div>
+
+<div class="modal" id="errorModal"><div class="panel">
+  <h2>문제가 생겼어요</h2>
+  <p>기록은 안전해요. 다시 해 볼까요?</p>
+  <p id="errorText" style="font-size:12px;color:var(--ink-3);word-break:break-all"></p>
+  <div class="row"><button id="errCopy" class="quiet"><svg class="ico"><use href="#i-copy"/></svg>내용 복사</button><button id="errBoard">게시판으로</button><button id="errRetry" class="primary"><svg class="ico"><use href="#i-retry"/></svg>다시 하기</button></div>
+</div></div>
+
+<div class="modal" id="mathModal" role="dialog" aria-modal="true" aria-labelledby="mathTitle">
+  <div class="panel">
+    <h2 id="mathTitle">수학 지원 의뢰</h2>
+    <p id="mathProgress"></p>
+    <p id="mathPrompt"></p>
+    <form id="mathForm" class="row" hidden>
+      <label for="mathAnswer">답</label>
+      <input id="mathAnswer" required autocomplete="off" placeholder="예: 3/4 또는 1과 1/2">
+      <button class="primary" type="submit">제출</button>
+    </form>
+    <div class="row" id="mathOptions"></div>
+    <p id="mathFeedback" role="status"></p>
+    <div class="row">
+      <button id="mathChallenge">도전 문제 풀기</button>
+      <button class="primary" id="mathContinue">전투 준비</button>
+    </div>
+  </div>
+</div>
+
+<script src="math-questions.js"></script>
+<script src="data.js"></script>
+<script src="sim.js"></script>
+<script src="art.js"></script>
+<script src="bot.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
