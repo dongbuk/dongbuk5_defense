@@ -9,8 +9,10 @@
 | `art.js` | 코드로 그린 오리지널 생물·배경 (캐시) |
 | `game.js` | 화면, 입력(누르기·끌기), 효과, 소리, 저장, 오류 카드 |
 | `bot.js` | 밸런스 봇. `node game/bot.js [스테이지] [판 수] [행동 간격]` |
+| `social-questions.js` | 사회 단답형 100문항 (지령 4~20, 띄어쓰기 무시 채점). 지령 1~3은 `math-questions.js` 수학 |
 | `verify.js` | 규칙 점검 32개 + 스테이지별 봇 점검. `node game/verify.js` |
 
+- 입장 코드: `동북초등학교` (game.js의 `GATE_CODE`, 띄어쓰기 무시)
 - 선생님용: 제목을 5번 누르면 모든 의뢰가 열려요.
 - 저장 키: `mungjakgwi-save-v1` (localStorage)
 

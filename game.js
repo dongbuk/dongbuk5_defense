@@ -6,6 +6,8 @@ const W_ = 896, H_ = 400, CELL = 80, LEFT = 96;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let mathQuiz = null;
+const SOCIAL_FROM = 4;   // 지령 1~3은 수학, 4부터는 사회 단답형
+const plain = text => String(text).normalize('NFKC').replace(/[\s'"‘’“”『』「」().,·]/g, '');   // 띄어쓰기·문장부호는 채점에서 빼요
 
 function shuffledMathChoices(values) {
   const choices = [...values];
@@ -18,49 +20,87 @@ function shuffledMathChoices(values) {
 
 function openMathQuiz(wave) {
   const checkpoint = [1, 4, 6].indexOf(wave);
-  const topic = MATH_TOPICS[(R.stage.id - 1 + checkpoint) % MATH_TOPICS.length];
   const choose = list => list[Math.floor(Math.random() * list.length)];
-  mathQuiz = { topic: topic.title, pair: choose(topic.pairs), challenge: choose(topic.challenge), results: [], phase: 'basic' };
+  if (R.stage.id >= SOCIAL_FROM) {   // 사회: 엑셀 순서대로 두 문제씩
+    const i = ((R.stage.id - SOCIAL_FROM) * 3 + checkpoint) * 2;
+    mathQuiz = { subject: '사회', topic: '우리 역사', pair: [i, i + 1].map(k => SOCIAL_QUESTIONS[k % SOCIAL_QUESTIONS.length]), results: [], phase: 'basic', typed: true };
+  } else {
+    const topic = MATH_TOPICS[(R.stage.id - 1 + checkpoint) % MATH_TOPICS.length];
+    mathQuiz = { subject: '수학', topic: topic.title, pair: choose(topic.pairs), challenge: choose(topic.challenge), results: [], phase: 'basic' };
+  }
   acc = 0;
+  $('mathAnswer').value = '';
   renderMathQuiz();
   modal('mathModal', true);
-  $('mathOptions').querySelector('button')?.focus();
+  focusQuiz();
+}
+
+function focusQuiz() {
+  const { phase } = mathQuiz;
+  (phase === 'review' || phase === 'done' ? $('mathContinue') : !$('mathForm').hidden ? $('mathAnswer') : $('mathOptions').querySelector('button'))?.focus();
+}
+
+function setPrompt(text) {   // (　　) 빈칸은 밑줄 칸으로
+  const box = $('mathPrompt'); box.replaceChildren();
+  text.split(/\(\s+\)/).forEach((part, i) => {
+    if (i) box.append(Object.assign(document.createElement('span'), { className: 'blank', ariaLabel: '빈칸' }));
+    box.append(part);
+  });
 }
 
 function renderMathQuiz() {
-  const { topic, pair, phase, results, challenge } = mathQuiz;
-  const basic = phase === 'basic', bonus = phase === 'challenge';
-  const question = basic ? pair[results.length] : bonus ? challenge : null;
-  $('mathProgress').textContent = basic ? `${topic} · 기본 ${results.length + 1}/2` : bonus ? `${topic} · 선택 도전` : topic;
-  $('mathPrompt').textContent = question?.[0] || '';
-  $('mathForm').hidden = !bonus;
+  const q = mathQuiz, basic = q.phase === 'basic', bonus = q.phase === 'challenge';
+  const question = basic ? q.pair[q.results.length] : bonus ? q.challenge : null;
+  $('mathSubject').textContent = q.subject;
+  $('mathTitle').textContent = q.topic;
+  $('mathProgress').textContent = basic ? `${q.results.length + 1} / ${q.pair.length}` : bonus ? '선택 도전' : '결과';
+  setPrompt(question?.[0] || '');
+  $('mathPrompt').hidden = !question;
+  $('mathForm').hidden = !(bonus || (basic && q.typed));
+  $('mathAnswer').placeholder = q.typed ? '정답 쓰기 (띄어쓰기는 상관없어요)' : '예: 3/4 또는 1과 1/2';
   $('mathOptions').replaceChildren();
-  $('mathChallenge').hidden = phase !== 'review';
+  $('mathOptions').hidden = !basic || q.typed;
+  $('mathChallenge').hidden = q.phase !== 'review' || !q.challenge;
   $('mathContinue').hidden = basic;
   $('mathContinue').textContent = bonus ? '도전 건너뛰기' : '전투 준비';
-  $('mathFeedback').textContent = basic || bonus ? '' : results.map((result, i) =>
-    `기본 ${i + 1} · ${result.correct ? '정답' : '오답'} · 정답 ${result.answer}`
-  ).concat(`지원 보수 +${mathQuiz.reward}`, mathQuiz.bonusFeedback || []).join('\n');
-  if (basic) {
-    for (const option of shuffledMathChoices(question.slice(1))) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = option;
-      button.onclick = () => {
-        if (mathQuiz?.phase !== 'basic' || mathQuiz.pair[results.length] !== question) return;
-        results.push({ correct: option === question[1], answer: question[1] });
-        if (results.length === pair.length) {
-          mathQuiz.reward = results.filter(result => result.correct).length * 25;
-          R.coins += mathQuiz.reward;
-          mathQuiz.phase = 'review';
-        }
-        renderMathQuiz();
-        $('mathOptions').querySelector('button')?.focus();
-        if (mathQuiz.phase === 'review') $('mathContinue').focus();
-      };
-      $('mathOptions').append(button);
-    }
+  renderReview();
+  if (basic && !q.typed) for (const option of shuffledMathChoices(question.slice(1))) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = option;
+    button.onclick = () => { if (mathQuiz === q && q.phase === 'basic' && q.pair[q.results.length] === question) answerBasic(option === question[1], question, option); };
+    $('mathOptions').append(button);
   }
+}
+
+function answerBasic(correct, question, given) {
+  const q = mathQuiz;
+  q.results.push({ correct, question: question[0], answer: question[1], given });
+  if (q.results.length === q.pair.length) {
+    q.reward = q.results.filter(result => result.correct).length * 25;
+    R.coins += q.reward;
+    q.phase = 'review';
+  }
+  $('mathAnswer').value = '';
+  renderMathQuiz();
+  focusQuiz();
+}
+
+function renderReview() {
+  const q = mathQuiz, list = $('mathFeedback');
+  list.replaceChildren();
+  if (q.phase === 'basic' || q.phase === 'challenge') return;
+  const row = (cls, head, ...rest) => {
+    const li = document.createElement('li'); li.className = cls;
+    li.append(Object.assign(document.createElement('b'), { textContent: head }));
+    for (const [text, c = ''] of rest) li.append(Object.assign(document.createElement('span'), { textContent: text, className: c }));
+    list.append(li);
+  };
+  q.results.forEach((r, i) => r.correct
+    ? row('ok', `${i + 1}번 정답`, [r.answer])
+    : row('no', `${i + 1}번 오답`, [`정답 ${r.answer}`], [`내 답 ${r.given}`], [r.question.replace(/\(\s+\)/g, '(    )'), 'q']));
+  row('reward', `지원 보수 +${q.reward}`);
+  if (q.bonusFeedback) row(q.bonusOk ? 'ok' : 'no', q.bonusFeedback);
 }
 
 function mathValue(text) {
@@ -81,17 +121,23 @@ $('mathChallenge').onclick = () => {
 
 $('mathForm').onsubmit = event => {
   event.preventDefault();
-  if (mathQuiz?.phase !== 'challenge') return;
-  const expected = mathQuiz.challenge[1];
-  const given = $('mathAnswer').value;
+  const q = mathQuiz, given = $('mathAnswer').value.trim();
+  if (!q || !given) return;
+  if (q.phase === 'basic' && q.typed) {
+    const question = q.pair[q.results.length];
+    return answerBasic(question.slice(1).some(answer => plain(answer) === plain(given)), question, given);
+  }
+  if (q.phase !== 'challenge') return;
+  const expected = q.challenge[1];
   const target = mathValue(expected), entered = mathValue(given);
   const correct = Number.isFinite(target) && Number.isFinite(entered)
-    ? Math.abs(target - entered) < 1e-10 : given.trim() === expected.trim();
+    ? Math.abs(target - entered) < 1e-10 : plain(given) === plain(expected);
   if (correct) R.mathCanCharge = true;
-  mathQuiz.bonusFeedback = correct ? '도전 정답 · 깡통 굴리기 +1회' : `도전 오답 · 정답 ${expected}`;
-  mathQuiz.phase = 'done';
+  q.bonusOk = correct;
+  q.bonusFeedback = correct ? '도전 정답 · 깡통 굴리기 +1회' : `도전 오답 · 정답 ${expected}`;
+  q.phase = 'done';
   renderMathQuiz();
-  $('mathContinue').focus();
+  focusQuiz();
 };
 
 $('mathContinue').onclick = () => {
@@ -99,6 +145,57 @@ $('mathContinue').onclick = () => {
   mathQuiz = null;
   modal('mathModal', false);
 };
+
+// ---------- 입장 코드 ----------
+const GATE_CODE = '동북초등학교';
+$('gateHint').onclick = () => { $('gateMsg').className = ''; $('gateMsg').textContent = '힌트 · 우리 학교 이름은?'; $('gateCode').focus(); };
+$('gateForm').onsubmit = event => {
+  event.preventDefault();
+  if (plain($('gateCode').value) === GATE_CODE) return show('title');
+  $('gateMsg').className = 'no';
+  $('gateMsg').textContent = $('gateCode').value.trim() ? '코드가 달라요. 힌트를 눌러 볼까요?' : '입장 코드를 써 주세요';
+  const form = $('gateForm'); form.classList.remove('shake'); void form.offsetWidth; if (!reduceMotion) form.classList.add('shake');
+  $('gateCode').select();
+};
+$('gateCode').focus();
+
+// ---------- 설명서: 친구 능력과 강화(합체) 수치 ----------
+function abilityOf(n) {
+  const d = FRIENDS[n], stat = (label, value, unit = '', grows = true) => ({ label, value, unit, grows });
+  if (d.gen) return [`${d.gen.every}초마다 보수 주머니를 만들어요.`, stat('보수', d.gen.amount)];
+  if (d.shoot) return [`${d.shoot.every}초마다 콩알을 쏴요. 날아다니는 몬스터도 맞혀요.${d.shoot.slow ? ` 맞은 몬스터는 ${d.shoot.slow.time}초 동안 느려져요.` : ''}${d.shoot.freeze ? ` 맞은 몬스터를 ${d.shoot.freeze}초 동안 얼려요.` : ''}`, stat('공격력', d.shoot.dmg)];
+  if (d.melee) return [`${d.melee.range}칸 앞까지 ${d.melee.every}초마다 휘둘러요. 냄비뚜껑 같은 방어구를 뚫어요.`, stat('공격력', d.melee.dmg)];
+  if (d.splash) return [`${d.splash.every}초마다 국물을 던져 떨어진 곳 둘레를 함께 공격해요.`, stat('공격력', d.splash.dmg)];
+  if (d.beam) return [`${d.beam.every}초마다 줄 전체를 꿰뚫는 별똥을 쏴요.`, stat('공격력', d.beam.dmg)];
+  if (d.bomb) return [`놓고 ${d.bomb.delay}초 뒤 위아래 줄까지 터뜨려요. 보스에게는 절반만.`, stat('폭발', d.bomb.dmg)];
+  if (d.boom) return [`${d.boom.every}초마다 부메랑을 던져 갈 때와 돌아올 때 모두 맞혀요.`, stat('공격력', d.boom.dmg)];
+  if (d.twin) return [`${d.twin.every}초마다 앞과 뒤로 콩알을 쏴요.`, stat('공격력', d.twin.dmg)];
+  if (d.fan) return [`${d.fan.every}초마다 바람으로 날아다니는 몬스터를 날려 보내고, 땅 위 몬스터는 밀어내요.`, stat('밀어내기', d.fan.push, '칸')];
+  if (d.eat) return [`바로 앞 몬스터를 한입에 삼키고 ${d.eat.chew}초 동안 씹어요. 보스는 못 삼키고 큰 피해만 줘요.`, stat('보스 피해', d.eat.bossDmg)];
+  if (d.zap) return [`${d.zap.every}초마다 번개를 쏘고, 가까운 ${d.zap.chain}마리에게 번개가 옮겨 가요.`, stat('공격력', d.zap.dmg), stat('옮겨 간 번개', d.zap.chainDmg)];
+  if (d.torch) return [`앞을 지나가는 콩알이 불콩이 되어 공격력이 ${d.torch.mult}배가 돼요.`, stat('불콩', d.torch.mult, '배', false)];
+  if (d.mine) return [`놓고 ${d.mine.arm}초 뒤부터 밟은 몬스터를 터뜨려요. 보스에게는 절반만.`, stat('폭발', d.mine.dmg, '', false)];
+  if (d.spring) return [`${d.spring.every}초마다 닿은 몬스터를 뒤로 튕겨 보내요.`, stat('튕기기', d.spring.push, '칸')];
+  return ['체력이 아주 높아서 몬스터를 오래 막아 줘요.'];
+}
+function guideCard(n) {
+  const d = FRIENDS[n], [text, ...stats] = abilityOf(n), levels = d.bomb ? [1] : [1, 2, 3];
+  const num = (v, lv, grows) => { const x = grows ? v * power({ lv }) : v; return Number.isInteger(x) ? x : Math.round(x * 10) / 10; };
+  const card = document.createElement('article'); card.className = 'gcard';
+  card.append(portrait(n));
+  card.insertAdjacentHTML('beforeend', `<h3>${characterText(n)}<small>${d.role}</small><span>${ico('coin')}${d.cost}</span></h3><p></p><table><thead><tr><th>능력</th>${levels.map(lv => `<th>Lv${lv}</th>`).join('')}</tr></thead><tbody></tbody></table>`);
+  card.querySelector('p').textContent = text;
+  for (const s of [{ label: '체력', value: d.hp, unit: '', grows: true }, ...stats])
+    card.querySelector('tbody').insertAdjacentHTML('beforeend', `<tr><td>${s.label}</td>${levels.map(lv => `<td class="${lv > 1 ? (s.grows ? 'up' : 'same') : ''}">${num(s.value, lv, s.grows)}${s.unit}</td>`).join('')}</tr>`);
+  return card;
+}
+function openGuide(on) {
+  if (on) $('guideList').replaceChildren(...R.team.map(guideCard));
+  paused = on || $('pauseModal').classList.contains('on');
+  modal('guideModal', on);
+}
+$('guide').onclick = () => openGuide(true);
+$('guideClose').onclick = () => openGuide(false);
 
 // ---------- 저장 (기기 하나에 기록 하나) ----------
 const SAVE_KEY = 'chapssal-save-v1', OLD_SAVE_KEY = 'mungjakgwi-save-v1';
@@ -337,7 +434,7 @@ $('sfxBtn').onclick = () => { save.sfx = !save.sfx; persist(); renderToggles(); 
 function renderToggles() { for (const [id, on] of [['bgmBtn', save.bgm], ['sfxBtn', save.sfx], ['shakeBtn', save.shake]]) { $(id).setAttribute('aria-pressed', on); $(id).querySelector('.state').textContent = on ? '켜짐' : '꺼짐'; } }
 $('shakeBtn').onclick = () => { save.shake = !save.shake; trauma = 0; persist(); renderToggles(); };
 function setPause(on) { paused = on; renderToggles(); modal('pauseModal', on); }
-addEventListener('keydown', e => { if (e.key === 'Escape' && R && !R.over && !mathQuiz) setPause(!paused); });
+addEventListener('keydown', e => { if (e.key !== 'Escape' || !R || R.over || mathQuiz) return; if ($('guideModal').classList.contains('on')) openGuide(false); else setPause(!paused); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && R && !R.over) setPause(true); });
 
 // ---------- 튜토리얼과 새 몬스터 소개 ----------

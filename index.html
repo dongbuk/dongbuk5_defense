@@ -298,11 +298,70 @@
   .skill.flour .sk-ico{background:#c98a3e} .skill.flour.empty{opacity:.6} .skill.flour b{font-variant-numeric:tabular-nums}
   .card{width:84px;padding:4px} .skill{width:80px;padding:4px} .cards{gap:4px} .card canvas{width:44px;height:44px} .skill .sk-ico{width:40px;height:40px}
 img.ico{object-fit:contain;image-rendering:pixelated}
-  #mathModal { align-items: flex-end; background: rgba(30,24,14,.22); }
-  #mathModal .panel { width: min(100%, 630px); max-width: none; max-height: 94dvh; overflow: auto; gap: 10px; }
-  #mathModal input { font: inherit; padding: 8px; width: min(100%, 215px); }
-  #mathModal [hidden] { display: none; }
-  #mathPrompt, #mathFeedback { white-space: pre-line; }
+
+  /* 글 쓰는 칸: 종이 위에 눌러 쓴 칸 */
+  .field{font:inherit;font-size:clamp(22px,2.6vw,30px);font-weight:600;min-height:72px;min-width:0;padding:0 20px;border:2px solid var(--px);border-radius:var(--r-control);background:#fffdf6;color:var(--ink);box-shadow:inset 0 3px 0 rgba(61,43,37,.08);caret-color:var(--stamp);-webkit-user-select:text;user-select:text}
+  .field::placeholder{color:var(--ink-3);font-weight:500;font-size:.72em}
+  .field:focus{outline:3px dashed var(--gold);outline-offset:3px}
+  [hidden]{display:none!important}
+  .ok{--mark:#2f7a3a} .no{--mark:var(--stamp-ink)}
+
+  /* 입장 코드 */
+  #gate .panel{max-width:520px;display:flex;flex-direction:column;gap:16px;text-align:center;align-items:stretch}
+  #gate .panel>p{margin:0;font-size:17px}
+  #gateMsg{min-height:1.6em;font-weight:600;color:var(--ink-2)} #gateMsg.no{color:var(--mark)}
+  #gate .field{text-align:center}
+  #gate .row button{min-height:56px;font-size:18px;padding:8px 24px}
+  .shake{animation:shake .32s var(--ease)}
+  @keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+
+  /* 문제 풀이 창: 화면 가운데 큰 종이 한 장, 문제 글이 주인공 */
+  #mathModal{background:rgba(30,24,14,.66)}
+  #mathModal .panel{width:min(100%,960px);max-width:none;max-height:calc(100dvh - 32px);overflow:auto;text-align:left;align-items:stretch;gap:24px;padding:clamp(20px,3.5vw,40px)}
+  .quiz-head{display:flex;align-items:center;gap:12px;padding-bottom:16px;border-bottom:2px dashed var(--line-strong)}
+  .quiz-subject{flex:none;font-size:15px;font-weight:700;color:#fff;background:var(--bean);border:2px solid var(--px);border-radius:var(--r-control);padding:4px 12px}
+  .quiz-head h2{flex:1;min-width:0;font-size:clamp(20px,2.4vw,26px)}
+  .quiz-step{font-size:18px;font-weight:600;color:var(--ink-2);font-variant-numeric:tabular-nums;white-space:nowrap}
+  #mathModal .quiz-prompt{font-size:clamp(24px,3.3vw,38px);line-height:1.5;font-weight:600;white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere;text-wrap:pretty;max-width:30em}
+  .blank{display:inline-block;width:4em;height:1.1em;vertical-align:-.22em;margin:0 .12em;border-bottom:4px solid var(--px);background:#fff3d4;border-radius:4px 4px 0 0}
+  .quiz-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  .quiz-options button{min-height:88px;font-size:clamp(22px,2.8vw,32px);font-variant-numeric:tabular-nums;word-break:keep-all}
+  .quiz-form{display:flex;gap:12px}
+  .quiz-form .field{flex:1}
+  .quiz-form button{min-height:72px;font-size:22px;padding:0 32px}
+  .quiz-review{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+  .quiz-review li{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;padding:12px 16px;border:2px solid var(--line-strong);border-radius:var(--r-card);background:var(--paper-2);font-size:20px}
+  .quiz-review b{color:var(--mark,var(--ink))}
+  .quiz-review .reward{background:#fff3d4;border-color:var(--gold)}
+  .quiz-review .q{flex-basis:100%;font-size:15px;line-height:1.5;color:var(--ink-2)}
+  .quiz-foot{display:flex;justify-content:flex-end;gap:12px;flex-wrap:wrap}
+  .quiz-foot button{min-height:60px;font-size:20px;padding:8px 28px}
+
+  /* 설명서 */
+  #guide{gap:6px}
+  #guideModal .panel{width:min(100%,920px);max-width:none;max-height:calc(100dvh - 32px);text-align:left;align-items:stretch;gap:16px}
+  #guideModal .guide-rule{font-size:16px;color:var(--ink-2);background:#fff3d4;border:2px solid var(--gold);border-radius:var(--r-control);padding:8px 12px}
+  .guide-list{min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;padding:2px}
+  .gcard{display:grid;grid-template-columns:56px minmax(0,1fr);gap:4px 12px;align-content:start;padding:12px;border:2px solid var(--line-strong);border-radius:var(--r-card);background:var(--paper-2)}
+  .gcard canvas{width:56px;height:56px;grid-row:span 2}
+  .gcard h3{margin:0;font-size:18px;font-weight:700;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}
+  .gcard h3 small{font-size:13px;font-weight:600;color:#fff;background:var(--bean);border-radius:4px;padding:1px 6px}
+  .gcard h3 span{display:inline-flex;align-items:center;gap:2px;font-size:14px;font-weight:500;color:var(--ink-2);font-variant-numeric:tabular-nums}
+  .gcard h3 .ico{width:14px;height:14px}
+  #guideModal .gcard p{font-size:15px;line-height:1.5;color:var(--ink-2)}
+  .gcard table{grid-column:1/-1;width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums;margin-top:4px}
+  .gcard th,.gcard td{padding:4px 8px;text-align:right;border-top:1.5px solid var(--line)}
+  .gcard th:first-child,.gcard td:first-child{text-align:left}
+  .gcard thead th{border-top:0;font-size:13px;color:var(--ink-3);font-weight:600}
+  .gcard td.up{color:#2f7a3a;font-weight:700} .gcard td.same{color:var(--ink-3)}
+
+  @media (max-width:560px){.quiz-options{grid-template-columns:1fr}.quiz-form{flex-direction:column}#guide span{display:none}}
+  @media (max-height:520px) and (orientation:landscape){
+    #mathModal .panel{gap:12px;padding:16px 20px} .quiz-head{padding-bottom:8px}
+    #mathModal .quiz-prompt{font-size:22px} .quiz-options{gap:8px} .quiz-options button{min-height:52px;font-size:20px}
+    .field,.quiz-form button{min-height:52px} .quiz-foot button{min-height:48px;font-size:17px} .quiz-review li{font-size:17px;padding:8px 12px}
+    #guide span{display:none}
+  }
 </style>
 </head>
 <body>
@@ -332,12 +391,23 @@ img.ico{object-fit:contain;image-rendering:pixelated}
   <symbol id="i-can" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="6" ry="2.5"/><path d="M6 6v12c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V6M6 12c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5"/></symbol>
   <symbol id="i-bait" viewBox="0 0 24 24"><ellipse cx="12" cy="15" rx="8" ry="5"/><path d="M8.5 10.5c.8-2 2-3 3.5-3s2.7 1 3.5 3"/></symbol>
   <symbol id="i-flour" viewBox="0 0 24 24"><path d="M7 8c-1 4-1 9 5 11 6-2 6-7 5-11M8 8h8l-1-3H9z"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5v-13zM20 5.5c0-.8-.7-1.5-1.5-1.5H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5v-13zM11 4h2v16h-2"/></symbol>
   <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14zM5 19l7-7"/></symbol>
 </svg>
 
 <canvas id="scene" aria-hidden="true"></canvas>
 
-<section id="title" class="screen on">
+<section id="gate" class="screen on">
+  <form class="panel" id="gateForm" novalidate>
+    <h2>입장 코드</h2>
+    <p class="muted">입장 코드를 써야 들어갈 수 있어요</p>
+    <input class="field" id="gateCode" autocomplete="off" aria-label="입장 코드" aria-describedby="gateMsg">
+    <p id="gateMsg" role="status"></p>
+    <div class="row"><button type="button" id="gateHint" class="quiet">힌트 보기</button><button type="submit" class="primary">들어가기<svg class="ico"><use href="#i-next"/></svg></button></div>
+  </form>
+</section>
+
+<section id="title" class="screen">
   <div class="titleBox">
     <h1 id="logo">치이카와 디펜스</h1>
     <p class="tag">조금 무서워도, 친구들과 함께 토벌!</p>
@@ -391,6 +461,7 @@ img.ico{object-fit:contain;image-rendering:pixelated}
     <div class="hud-ctl">
       <button id="call"><svg class="ico"><use href="#i-horn"/></svg><span id="callTxt"></span></button>
       <button id="speed" aria-label="빠르기"><svg class="ico fill"><use href="#i-fast"/></svg><span id="speedTxt"></span></button>
+      <button id="guide" aria-label="설명서"><svg class="ico"><use href="#i-book"/></svg><span>설명서</span></button>
       <button id="pause" aria-label="일시정지"><svg class="ico"><use href="#i-pause"/></svg></button>
     </div>
   </header>
@@ -437,24 +508,30 @@ img.ico{object-fit:contain;image-rendering:pixelated}
 
 <div class="modal" id="mathModal" role="dialog" aria-modal="true" aria-labelledby="mathTitle">
   <div class="panel">
-    <h2 id="mathTitle">수학 지원 의뢰</h2>
-    <p id="mathProgress"></p>
-    <p id="mathPrompt"></p>
-    <form id="mathForm" class="row" hidden>
-      <label for="mathAnswer">답</label>
-      <input id="mathAnswer" required autocomplete="off" placeholder="예: 3/4 또는 1과 1/2">
+    <header class="quiz-head"><span class="quiz-subject" id="mathSubject"></span><h2 id="mathTitle"></h2><span class="quiz-step" id="mathProgress"></span></header>
+    <p class="quiz-prompt" id="mathPrompt"></p>
+    <div class="quiz-options" id="mathOptions"></div>
+    <form id="mathForm" class="quiz-form" hidden>
+      <input class="field" id="mathAnswer" required autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="답">
       <button class="primary" type="submit">제출</button>
     </form>
-    <div class="row" id="mathOptions"></div>
-    <p id="mathFeedback" role="status"></p>
-    <div class="row">
+    <ol class="quiz-review" id="mathFeedback" role="status"></ol>
+    <div class="quiz-foot">
       <button id="mathChallenge">도전 문제 풀기</button>
       <button class="primary" id="mathContinue">전투 준비</button>
     </div>
   </div>
 </div>
 
+<div class="modal" id="guideModal" role="dialog" aria-modal="true" aria-labelledby="guideTitle"><div class="panel">
+  <h2 id="guideTitle">친구 설명서</h2>
+  <p class="guide-rule"><b>강화(합체)</b> · 같은 친구를 그 친구가 있는 칸에 한 번 더 놓으면 레벨이 올라요. Lv3까지, 레벨마다 체력과 능력이 처음의 60%씩 늘어요. 뻥튀기는 합체할 수 없어요.</p>
+  <div class="guide-list" id="guideList"></div>
+  <div class="row"><button class="primary" id="guideClose"><svg class="ico fill"><use href="#i-play"/></svg>계속하기</button></div>
+</div></div>
+
 <script src="math-questions.js"></script>
+<script src="social-questions.js"></script>
 <script src="data.js"></script>
 <script src="sim.js"></script>
 <script src="art.js"></script>
