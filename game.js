@@ -5,9 +5,11 @@ const ico = (id, cls = '') => id === 'coin' ? '<img class="ico" src="sprites/mon
 const W_ = 896, H_ = 400, CELL = 80, LEFT = 96;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-let mathQuiz = null;
-const SOCIAL_FROM = 4;   // 지령 1~3은 수학, 4부터는 사회 단답형
-const plain = text => String(text).normalize('NFKC').replace(/[\s'"‘’“”『』「」().,·]/g, '');   // 띄어쓰기·문장부호는 채점에서 빼요
+let mathQuiz = null, socialDeck = [];
+const MATH_WAVES = [1, 4, 6], MATH_UNTIL = 3;   // 지령 1~3의 웨이브 2·5·7 뒤에만 수학, 나머지 웨이브는 모두 사회
+const MATH_PASS = 50, MATH_BONUS = 50, SOCIAL_EACH = 25;
+const plain = text => String(text).normalize('NFKC').replace(/[\s'"‘’“”『』「」().,·!?~]/g, '');   // 띄어쓰기·문장부호는 채점에서 빼요
+const isRight = (question, given) => question.slice(1).some(answer => plain(answer) === plain(given));
 
 function shuffledMathChoices(values) {
   const choices = [...values];
@@ -17,31 +19,42 @@ function shuffledMathChoices(values) {
   }
   return choices;
 }
+const drawSocial = n => Array.from({ length: n }, () => {   // 한 판 안에서는 150문항을 다 돌 때까지 겹치지 않게
+  if (!socialDeck.length) socialDeck = shuffledMathChoices(SOCIAL_QUESTIONS.map((_, i) => i));
+  return SOCIAL_QUESTIONS[socialDeck.pop()];
+});
 
 function openMathQuiz(wave) {
-  const checkpoint = [1, 4, 6].indexOf(wave);
-  const choose = list => list[Math.floor(Math.random() * list.length)];
-  if (R.stage.id >= SOCIAL_FROM) {   // 사회: 엑셀 순서대로 두 문제씩
-    const i = ((R.stage.id - SOCIAL_FROM) * 3 + checkpoint) * 2;
-    mathQuiz = { subject: '사회', topic: '우리 역사', pair: [i, i + 1].map(k => SOCIAL_QUESTIONS[k % SOCIAL_QUESTIONS.length]), results: [], phase: 'basic', typed: true };
+  const math = R.stage.id <= MATH_UNTIL && MATH_WAVES.includes(wave);
+  if (math) {
+    const topic = MATH_TOPICS[(R.stage.id - 1 + MATH_WAVES.indexOf(wave)) % MATH_TOPICS.length];
+    mathQuiz = { subject: '수학', topic: topic.title, source: topic, rule: `두 문제를 모두 맞혀야 통과해요 · 한 번에 맞히면 보너스 +${MATH_BONUS}` };
   } else {
-    const topic = MATH_TOPICS[(R.stage.id - 1 + checkpoint) % MATH_TOPICS.length];
-    mathQuiz = { subject: '수학', topic: topic.title, pair: choose(topic.pairs), challenge: choose(topic.challenge), results: [], phase: 'basic' };
+    mathQuiz = { subject: '사회', topic: '우리 역사', typed: true, need: 2, rule: '세 문제 중 두 문제를 맞히면 통과해요' };
   }
+  mathQuiz.round = 0;
+  newRound();
   acc = 0;
-  $('mathAnswer').value = '';
-  renderMathQuiz();
   modal('mathModal', true);
   focusQuiz();
 }
 
-function focusQuiz() {
-  const { phase } = mathQuiz;
-  (phase === 'review' || phase === 'done' ? $('mathContinue') : !$('mathForm').hidden ? $('mathAnswer') : $('mathOptions').querySelector('button'))?.focus();
+function newRound() {   // 통과 못 하면 새 문제로 다시
+  const q = mathQuiz, choose = list => list[Math.floor(Math.random() * list.length)];
+  q.round++; q.results = []; q.phase = 'basic';
+  if (q.typed) q.pair = drawSocial(3);
+  else { const others = q.source.pairs.filter(p => p !== q.pair); q.pair = choose(others.length ? others : q.source.pairs); q.challenge = choose(q.source.challenge); }
+  $('mathAnswer').value = '';
+  renderMathQuiz();
 }
 
-function setPrompt(text) {   // (　　) 빈칸은 밑줄 칸으로
-  const box = $('mathPrompt'); box.replaceChildren();
+function focusQuiz() {
+  const { phase } = mathQuiz;
+  (phase === 'basic' || phase === 'challenge' ? (!$('mathForm').hidden ? $('mathAnswer') : $('mathOptions').querySelector('button')) : $('mathContinue'))?.focus();
+}
+
+function setPrompt(text, box = $('mathPrompt')) {   // (　　) 빈칸은 밑줄 칸으로
+  box.replaceChildren();
   text.split(/\(\s+\)/).forEach((part, i) => {
     if (i) box.append(Object.assign(document.createElement('span'), { className: 'blank', ariaLabel: '빈칸' }));
     box.append(part);
@@ -53,7 +66,8 @@ function renderMathQuiz() {
   const question = basic ? q.pair[q.results.length] : bonus ? q.challenge : null;
   $('mathSubject').textContent = q.subject;
   $('mathTitle').textContent = q.topic;
-  $('mathProgress').textContent = basic ? `${q.results.length + 1} / ${q.pair.length}` : bonus ? '선택 도전' : '결과';
+  $('mathProgress').textContent = basic ? `${q.results.length + 1} / ${q.pair.length}${q.round > 1 ? ` · ${q.round}번째 도전` : ''}` : bonus ? '선택 도전' : q.phase === 'retry' ? '다시 도전' : '통과';
+  $('quizRule').textContent = q.rule;
   setPrompt(question?.[0] || '');
   $('mathPrompt').hidden = !question;
   $('mathForm').hidden = !(bonus || (basic && q.typed));
@@ -62,7 +76,7 @@ function renderMathQuiz() {
   $('mathOptions').hidden = !basic || q.typed;
   $('mathChallenge').hidden = q.phase !== 'review' || !q.challenge;
   $('mathContinue').hidden = basic;
-  $('mathContinue').textContent = bonus ? '도전 건너뛰기' : '전투 준비';
+  $('mathContinue').textContent = { challenge: '도전 건너뛰기', retry: '새 문제로 다시 풀기' }[q.phase] || '전투 준비';
   renderReview();
   if (basic && !q.typed) for (const option of shuffledMathChoices(question.slice(1))) {
     const button = document.createElement('button');
@@ -77,9 +91,14 @@ function answerBasic(correct, question, given) {
   const q = mathQuiz;
   q.results.push({ correct, question: question[0], answer: question[1], given });
   if (q.results.length === q.pair.length) {
-    q.reward = q.results.filter(result => result.correct).length * 25;
-    R.coins += q.reward;
-    q.phase = 'review';
+    const right = q.results.filter(result => result.correct).length;
+    if (right < (q.need || q.pair.length)) q.phase = 'retry';
+    else {
+      q.phase = 'review';
+      q.bonus = !q.typed && q.round === 1 ? MATH_BONUS : 0;
+      q.reward = q.typed ? right * SOCIAL_EACH : MATH_PASS + q.bonus;
+      R.coins += q.reward;
+    }
   }
   $('mathAnswer').value = '';
   renderMathQuiz();
@@ -99,8 +118,12 @@ function renderReview() {
   q.results.forEach((r, i) => r.correct
     ? row('ok', `${i + 1}번 정답`, [r.answer])
     : row('no', `${i + 1}번 오답`, [`정답 ${r.answer}`], [`내 답 ${r.given}`], [r.question.replace(/\(\s+\)/g, '(    )'), 'q']));
-  row('reward', `지원 보수 +${q.reward}`);
-  if (q.bonusFeedback) row(q.bonusOk ? 'ok' : 'no', q.bonusFeedback);
+  const right = q.results.filter(r => r.correct).length;
+  if (q.phase === 'retry') row('retry', `${q.results.length}문제 중 ${right}문제 맞혔어요`, [q.typed ? '두 문제 이상 맞혀야 해요. 새 문제로 다시 풀어요.' : '두 문제 모두 맞혀야 해요. 새 문제로 다시 풀어요.']);
+  else {
+    row('reward', `통과 · 지원 보수 +${q.reward}`, ...(q.bonus ? [[`한 번에 성공 보너스 +${q.bonus} 포함`]] : []));
+    if (q.bonusFeedback) row(q.bonusOk ? 'ok' : 'no', q.bonusFeedback);
+  }
 }
 
 function mathValue(text) {
@@ -125,7 +148,7 @@ $('mathForm').onsubmit = event => {
   if (!q || !given) return;
   if (q.phase === 'basic' && q.typed) {
     const question = q.pair[q.results.length];
-    return answerBasic(question.slice(1).some(answer => plain(answer) === plain(given)), question, given);
+    return answerBasic(isRight(question, given), question, given);
   }
   if (q.phase !== 'challenge') return;
   const expected = q.challenge[1];
@@ -142,6 +165,7 @@ $('mathForm').onsubmit = event => {
 
 $('mathContinue').onclick = () => {
   if (!mathQuiz || mathQuiz.phase === 'basic') return;
+  if (mathQuiz.phase === 'retry') { newRound(); return focusQuiz(); }
   mathQuiz = null;
   modal('mathModal', false);
 };
@@ -195,11 +219,126 @@ function openGuide(on) {
   modal('guideModal', on);
 }
 $('guide').onclick = () => openGuide(true);
+
+// ---------- 공부만 할래요: 퀴즈 모드(별표) · 카드 모드(맞았어/틀렸어) ----------
+const study = { pool: 'all', shuffle: true, mode: 'quiz', list: [], i: 0, ok: [], no: [], answered: false };
+const POOL_NAME = { all: '전체 문제', star: '별표한 문제', wrong: '틀렸어 카드' };
+const poolIds = pool => pool === 'all' ? SOCIAL_QUESTIONS.map((_, i) => i) : (pool === 'star' ? save.starred : save.cardWrong) || [];
+const toggleIn = (key, id, on) => { const set = new Set(save[key] || []); on ? set.add(id) : set.delete(id); save[key] = [...set]; persist(); };
+
+function openStudy() {
+  if (!poolIds(study.pool).length) study.pool = 'all';
+  for (const b of $('poolPick').children) {
+    const n = poolIds(b.dataset.pool).length;
+    b.querySelector('b').textContent = n;
+    b.disabled = !n; b.setAttribute('aria-pressed', b.dataset.pool === study.pool);
+  }
+  $('studyShuffle').setAttribute('aria-pressed', study.shuffle);
+  $('studyShuffle').querySelector('.state').textContent = study.shuffle ? '켜짐' : '꺼짐';
+  show('study');
+}
+$('studyBtn').onclick = () => { audio.unlock(); ART.ready.then(openStudy); };
+$('studyBack').onclick = () => show('title');
+for (const b of $('poolPick').children) b.onclick = () => { study.pool = b.dataset.pool; openStudy(); };
+$('studyShuffle').onclick = () => { study.shuffle = !study.shuffle; openStudy(); };
+$('modeQuiz').onclick = () => startStudy('quiz', poolIds(study.pool));
+$('modeCard').onclick = () => startStudy('card', poolIds(study.pool));
+
+function startStudy(mode, ids, label = POOL_NAME[study.pool]) {
+  Object.assign(study, { mode, list: study.shuffle ? shuffledMathChoices(ids) : [...ids].sort((a, b) => a - b), i: 0, ok: [], no: [], label });
+  show('studyRun');
+  renderStudy();
+}
+
+function renderStudy() {
+  const done = study.i >= study.list.length, card = study.mode === 'card';
+  $('srQuiz').hidden = done || card; $('srCards').hidden = done || !card; $('srDone').hidden = !done; $('srStar').hidden = done;
+  $('srMode').textContent = `${card ? '카드' : '퀴즈'} 모드 · ${study.label}`;
+  $('srCount').textContent = `${Math.min(study.i + 1, study.list.length)} / ${study.list.length}`;
+  $('srNo').textContent = $('srNoQ').textContent = study.no.length;
+  $('srOk').textContent = $('srOkQ').textContent = study.ok.length;
+  if (done) return renderStudyDone();
+  const id = study.list[study.i], [question, answer] = SOCIAL_QUESTIONS[id];
+  $('srStar').setAttribute('aria-pressed', (save.starred || []).includes(id));
+  if (card) {
+    $('srFlip').classList.remove('flipped');
+    setPrompt(question, $('cardQ'));
+    $('cardA').textContent = answer;
+    $('cardQ2').textContent = question.replace(/\(\s+\)/g, '(    )');
+    $('srFlip').focus({ preventScroll: true });
+  } else {
+    study.answered = false;
+    setPrompt(question, $('srPrompt'));
+    $('srAnswer').value = ''; $('srAnswer').disabled = false;
+    $('srForm').querySelector('button').disabled = false;
+    $('srResult').replaceChildren(); $('srResult').className = 'sr-result';
+    $('srNext').hidden = true; $('srPass').hidden = false;
+    $('srAnswer').focus({ preventScroll: true });
+  }
+}
+
+function renderStudyDone() {
+  const card = study.mode === 'card', total = study.list.length;
+  $('srDoneTitle').textContent = study.i < total ? '여기까지 했어요' : '다 풀었어요';
+  $('srDoneText').textContent = `${total}문제 중 ${card ? '맞았어' : '맞힘'} ${study.ok.length}개 · ${card ? '틀렸어' : '틀림'} ${study.no.length}개` +
+    (card && study.no.length ? '\n틀렸어 카드는 공부 메뉴의 "틀렸어 카드"에 모여 있어요.' : '') +
+    (!card && (save.starred || []).length ? `\n별표한 문제 ${(save.starred || []).length}개는 공부 메뉴에서 따로 풀 수 있어요.` : '');
+  $('srRetryWrong').hidden = !study.no.length;
+  $('srRetryWrong').focus({ preventScroll: true });
+}
+
+function studyAnswer(given) {
+  if (study.answered) return;
+  const id = study.list[study.i], question = SOCIAL_QUESTIONS[id], right = given != null && isRight(question, given);
+  study.answered = true;
+  (right ? study.ok : study.no).push(id);
+  const box = $('srResult');
+  box.className = `sr-result ${right ? 'ok' : 'no'}`;
+  box.replaceChildren(Object.assign(document.createElement('b'), { textContent: right ? '정답!' : given == null ? '정답을 확인해요' : '아쉬워요' }),
+    Object.assign(document.createElement('span'), { textContent: `정답 ${question[1]}` }),
+    ...(!right && given ? [Object.assign(document.createElement('small'), { textContent: `내 답 ${given}` })] : []),
+    ...(!right && !(save.starred || []).includes(id) ? [Object.assign(document.createElement('small'), { textContent: '모르는 문제면 위의 별표를 눌러 두세요' })] : []));
+  $('srAnswer').disabled = true; $('srForm').querySelector('button').disabled = true;
+  $('srPass').hidden = true; $('srNext').hidden = false;
+  $('srNoQ').textContent = study.no.length; $('srOkQ').textContent = study.ok.length;
+  $('srNext').focus();
+}
+$('srForm').onsubmit = e => { e.preventDefault(); const v = $('srAnswer').value.trim(); if (v) studyAnswer(v); };
+$('srPass').onclick = () => studyAnswer(null);
+$('srNext').onclick = () => { study.i++; renderStudy(); };
+
+const flipCard = () => $('srFlip').classList.toggle('flipped');
+function judgeCard(ok) {
+  if (study.mode !== 'card' || study.i >= study.list.length) return;
+  const id = study.list[study.i];
+  (ok ? study.ok : study.no).push(id);
+  toggleIn('cardWrong', id, !ok);   // 틀렸어는 모아 두고, 나중에 맞았어면 빼요
+  audio.sfx(ok ? 'coin' : 'nope');
+  study.i++; renderStudy();
+}
+$('srFlip').onclick = flipCard;
+$('cardNo').onclick = () => judgeCard(false);
+$('cardOk').onclick = () => judgeCard(true);
+$('srStar').onclick = () => {
+  const id = study.list[study.i], on = !(save.starred || []).includes(id);
+  toggleIn('starred', id, on); $('srStar').setAttribute('aria-pressed', on);
+};
+$('srQuit').onclick = () => { if (study.i < study.list.length && (study.ok.length || study.no.length)) { study.list = study.list.slice(0, study.i); return renderStudy(); } openStudy(); };
+$('srMenu').onclick = openStudy;
+$('srAgain').onclick = () => startStudy(study.mode, study.list.length ? study.list : poolIds(study.pool), study.label);
+$('srRetryWrong').onclick = () => startStudy(study.mode, study.no, '틀린 문제');
+addEventListener('keydown', e => {
+  if (!$('studyRun').classList.contains('on') || study.mode !== 'card' || !$('srDone').hidden || e.target.tagName === 'INPUT') return;
+  if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (e.target.closest?.('#srQuit, #srStar')) e.target.click(); else flipCard(); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); judgeCard(false); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); judgeCard(true); }
+});
+
 $('guideClose').onclick = () => openGuide(false);
 
 // ---------- 저장 (기기 하나에 기록 하나) ----------
 const SAVE_KEY = 'chapssal-save-v1', OLD_SAVE_KEY = 'mungjakgwi-save-v1';
-const DEFAULT_SAVE = { cleared: {}, fails: {}, seen: {}, tutorial: false, easy: false, bgm: true, sfx: true, shake: !reduceMotion, unlockAll: false };
+const DEFAULT_SAVE = { starred: [], cardWrong: [], cleared: {}, fails: {}, seen: {}, tutorial: false, easy: false, bgm: true, sfx: true, shake: !reduceMotion, unlockAll: false };
 let save = (() => { try { return { ...DEFAULT_SAVE, ...JSON.parse(localStorage.getItem(SAVE_KEY) || localStorage.getItem(OLD_SAVE_KEY) || '{}') }; } catch { return { ...DEFAULT_SAVE }; } })();
 let saveWarned = false;
 const persist = () => {
@@ -331,7 +470,7 @@ let sel = null, retreatMode = false, drag = null, skillSel = null;
 let fx = [], trauma = 0, shakeT = 0, hitStop = 0, kills = 0, tut = null, intro = null;
 
 function startRun(id) {
-  mathQuiz = null;
+  mathQuiz = null; socialDeck = [];
   modal('mathModal', false);
   R = newRun(id, { easy: save.easy, team: [...team] });
   paused = false; speed = 1; acc = 0; sel = null; retreatMode = false; skillSel = null; fx = []; kills = 0; intro = null;
@@ -524,7 +663,7 @@ function onEvent(ev) {
     case 'ko': floatText('히잉!', ev.col + 0.5, ev.row - 0.3, '#ff6b6b'); audio.sfx('ko'); break;
     case 'summon': addShake(0.4); floatText('부하 소환', 6, ev.row - 0.5, '#ff6b6b'); audio.sfx('leak'); break;
     case 'waveEnd':
-      if ([1, 4, 6].includes(ev.wave)) openMathQuiz(ev.wave);
+      openMathQuiz(ev.wave);   // 웨이브가 끝날 때마다 문제
       break;
     case 'waveStart':
       if (ev.march) { banner(R.wave === R.stage.waves.length - 1 ? '대행진 · 보스 등장' : '대행진', true); addShake(0.4); audio.sfx('thud'); marchT = 4; }
