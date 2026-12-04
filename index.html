@@ -307,11 +307,11 @@ img.ico{object-fit:contain;image-rendering:pixelated}
   .ok{--mark:#2f7a3a} .no{--mark:var(--stamp-ink)}
 
   /* 입장 코드 */
-  #gate .panel{max-width:520px;display:flex;flex-direction:column;gap:16px;text-align:center;align-items:stretch}
-  #gate .panel>p{margin:0;font-size:17px}
-  #gateMsg{min-height:1.6em;font-weight:600;color:var(--ink-2)} #gateMsg.no{color:var(--mark)}
-  #gate .field{text-align:center}
-  #gate .row button{min-height:56px;font-size:18px;padding:8px 24px}
+  #gate .panel,#noquiz .panel{max-width:520px;display:flex;flex-direction:column;gap:16px;text-align:center;align-items:stretch}
+  #gate .panel>p,#noquiz .panel>p{margin:0;font-size:17px}
+  #gateMsg,#nqMsg{min-height:1.6em;font-weight:600;color:var(--ink-2)} #gateMsg.no,#nqMsg.no{color:var(--mark)}
+  #gate .field,#noquiz .field{text-align:center}
+  #gate .row button,#noquiz .row button{min-height:56px;font-size:18px;padding:8px 24px}
   .shake{animation:shake .32s var(--ease)}
   @keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
 
@@ -494,6 +494,16 @@ img.ico{object-fit:contain;image-rendering:pixelated}
   </form>
 </section>
 
+<section id="noquiz" class="screen">
+  <form class="panel" id="nqForm" novalidate>
+    <h2>노퀴즈 모드</h2>
+    <p class="muted">퀴즈 없이 게임만 해요. 잠금 코드를 써 주세요</p>
+    <input class="field" id="nqCode" autocomplete="off" inputmode="numeric" aria-label="잠금 코드" aria-describedby="nqMsg">
+    <p id="nqMsg" role="status"></p>
+    <div class="row"><button type="button" id="nqBack" class="quiet"><svg class="ico"><use href="#i-back"/></svg>처음으로</button><button type="submit" class="primary">들어가기<svg class="ico"><use href="#i-next"/></svg></button></div>
+  </form>
+</section>
+
 <section id="title" class="screen">
   <div class="titleBox">
     <h1 id="logo">치이카와 디펜스</h1>
@@ -501,6 +511,7 @@ img.ico{object-fit:contain;image-rendering:pixelated}
     <div class="row title-actions">
       <button id="startBtn" class="primary"><svg class="ico fill"><use href="#i-play"/></svg>시작하기</button>
       <button id="studyBtn"><svg class="ico"><use href="#i-book"/></svg>공부만 할래요</button>
+      <button id="noquizBtn" class="quiet"><svg class="ico"><use href="#i-lock"/></svg>노퀴즈 모드</button>
     </div>
     <p class="fine">우리 반 수업용</p>
   </div>

@@ -5,7 +5,7 @@ const ico = (id, cls = '') => id === 'coin' ? '<img class="ico" src="sprites/mon
 const W_ = 896, H_ = 400, CELL = 80, LEFT = 96;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-let mathQuiz = null, socialDeck = [];
+let mathQuiz = null, socialDeck = [], noQuiz = false;   // noQuiz: 잠금 코드로 여는 퀴즈 없는 판
 const MATH_WAVES = [1, 4, 6], MATH_UNTIL = 3;   // 지령 1~3의 웨이브 2·5·7 뒤에만 수학, 나머지 웨이브는 모두 사회
 const MATH_PASS = 50, MATH_BONUS = 50, SOCIAL_EACH = 25;
 const plain = text => String(text).normalize('NFKC').replace(/[\s'"‘’“”『』「」().,·!?~]/g, '');   // 띄어쓰기·문장부호는 채점에서 빼요
@@ -25,6 +25,7 @@ const drawSocial = n => Array.from({ length: n }, () => {   // 한 판 안에서
 });
 
 function openMathQuiz(wave) {
+  if (noQuiz) { R.coins += MATH_PASS; floatText(`+${MATH_PASS}`, 6.5, 2, '#ffd54a'); audio.sfx('coin'); return; }   // 노퀴즈: 기본 보수만 받고 바로 계속
   const math = R.stage.id <= MATH_UNTIL && MATH_WAVES.includes(wave);
   if (math) {
     const topic = MATH_TOPICS[(R.stage.id - 1 + MATH_WAVES.indexOf(wave)) % MATH_TOPICS.length];
@@ -366,7 +367,19 @@ $('logo').onclick = () => {
   clearTimeout(logoTimer); logoTimer = setTimeout(() => logoTaps = 0, 3000);
   if (++logoTaps >= 5) { logoTaps = 0; save.unlockAll = true; persist(); say('선생님 모드 · 모든 지령이 열렸어요', 2.5); }
 };
-$('startBtn').onclick = () => { audio.unlock(); ART.ready.then(openBoard); };
+$('startBtn').onclick = () => { noQuiz = false; audio.unlock(); ART.ready.then(openBoard); };
+
+// 노퀴즈 모드: 잠금 코드를 맞히면 퀴즈 없이 시작
+const NOQUIZ_CODE = '64';
+$('noquizBtn').onclick = () => { $('nqCode').value = ''; $('nqMsg').className = ''; $('nqMsg').textContent = ''; show('noquiz'); $('nqCode').focus(); };
+$('nqBack').onclick = () => show('title');
+$('nqForm').onsubmit = event => {
+  event.preventDefault();
+  if (plain($('nqCode').value) === NOQUIZ_CODE) { noQuiz = true; audio.unlock(); return ART.ready.then(openBoard); }
+  $('nqMsg').className = 'no';
+  $('nqMsg').textContent = $('nqCode').value.trim() ? '잠금 코드가 달라요' : '잠금 코드를 써 주세요';
+  $('nqCode').select();
+};
 $('backTitle').onclick = () => show('title');
 
 let boardTheme = null;
